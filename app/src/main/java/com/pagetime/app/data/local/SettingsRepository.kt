@@ -201,6 +201,12 @@ data class ReaderSettings(
     val paperTexture: Float = 0f,
     /** Book page look: the title as a running head and a shadow at the spine. */
     val bookLayout: Boolean = false,
+    /**
+     * How heavy the body text is: 400 regular, 500 medium, 600 semibold.
+     * Thin serif type on a dimmed phone screen reads grey; a step heavier
+     * reads printed, as Kobo's font weight setting does. See readerTextStyle.
+     */
+    val textWeight: Int = 400,
 ) {
     companion object {
         /**
@@ -231,6 +237,7 @@ internal fun ReaderSettings.normalized(): ReaderSettings = copy(
     brightness = brightness?.coerceIn(0.15f, 1f),
     roomNudge = roomNudge.coerceIn(-1f, 1f),
     paperTexture = paperTexture.coerceIn(0f, 1f),
+    textWeight = textWeight.takeIf { it in setOf(400, 500, 600) } ?: 400,
 )
 
 data class PendingReaderSource(val locatorJson: String?, val fraction: Float?)
@@ -368,6 +375,7 @@ class SettingsRepository(private val context: Context) {
         val READER_ROOM_NUDGE = floatPreferencesKey("reader_room_nudge")
         val READER_PAPER_TEXTURE = floatPreferencesKey("reader_paper_texture")
         val READER_BOOK_LAYOUT = booleanPreferencesKey("reader_book_layout")
+        val READER_TEXT_WEIGHT = intPreferencesKey("reader_text_weight")
 
         val FONT_SIZE = floatPreferencesKey("reader_font_size")
         val LINE_HEIGHT = floatPreferencesKey("reader_line_height")
@@ -1159,6 +1167,7 @@ class SettingsRepository(private val context: Context) {
             roomNudge = p[Keys.READER_ROOM_NUDGE] ?: 0f,
             paperTexture = p[Keys.READER_PAPER_TEXTURE] ?: 0f,
             bookLayout = p[Keys.READER_BOOK_LAYOUT] ?: false,
+            textWeight = p[Keys.READER_TEXT_WEIGHT] ?: 400,
         ).normalized()
     }
 
@@ -1523,6 +1532,7 @@ class SettingsRepository(private val context: Context) {
             it[Keys.READER_ROOM_NUDGE] = normalized.roomNudge
             it[Keys.READER_PAPER_TEXTURE] = normalized.paperTexture
             it[Keys.READER_BOOK_LAYOUT] = normalized.bookLayout
+            it[Keys.READER_TEXT_WEIGHT] = normalized.textWeight
             if (normalized.brightness == null) {
                 it.remove(Keys.BRIGHTNESS)
             } else {

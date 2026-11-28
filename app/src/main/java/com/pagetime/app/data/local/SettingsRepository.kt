@@ -189,6 +189,18 @@ data class ReaderSettings(
      * never discover their volume buttons doing something else.
      */
     val volumeKeysTurnPages: Boolean = false,
+    /**
+     * The page follows the room: the light sensor sets brightness, warmth and
+     * dimming together, as paper takes whatever light falls on it. While on,
+     * [brightness], [warmth] and [nightDim] are kept but not used. See RoomLight.
+     */
+    val roomLight: Boolean = false,
+    /** With [roomLight]: -1 darker to +1 brighter than the room suggests. */
+    val roomNudge: Float = 0f,
+    /** Faint paper grain over the page, 0 (off) to 1. See PaperGrain. */
+    val paperTexture: Float = 0f,
+    /** Book page look: the title as a running head and a shadow at the spine. */
+    val bookLayout: Boolean = false,
 ) {
     companion object {
         /**
@@ -216,7 +228,9 @@ internal fun ReaderSettings.normalized(): ReaderSettings = copy(
     nightDim = nightDim.coerceIn(0f, ReaderSettings.MAX_NIGHT_DIM),
     alignment = if (alignment == "justify") "justify" else "left",
     conceptHints = conceptHints.takeIf { it in setOf("off", "subtle", "active") } ?: "subtle",
-    brightness = brightness?.coerceIn(0.15f, 1f)
+    brightness = brightness?.coerceIn(0.15f, 1f),
+    roomNudge = roomNudge.coerceIn(-1f, 1f),
+    paperTexture = paperTexture.coerceIn(0f, 1f),
 )
 
 data class PendingReaderSource(val locatorJson: String?, val fraction: Float?)
@@ -350,6 +364,10 @@ class SettingsRepository(private val context: Context) {
         val READER_WARMTH = floatPreferencesKey("reader_warmth")
         val READER_NIGHT_DIM = floatPreferencesKey("reader_night_dim")
         val READER_VOLUME_KEYS = booleanPreferencesKey("reader_volume_keys_turn_pages")
+        val READER_ROOM_LIGHT = booleanPreferencesKey("reader_room_light")
+        val READER_ROOM_NUDGE = floatPreferencesKey("reader_room_nudge")
+        val READER_PAPER_TEXTURE = floatPreferencesKey("reader_paper_texture")
+        val READER_BOOK_LAYOUT = booleanPreferencesKey("reader_book_layout")
 
         val FONT_SIZE = floatPreferencesKey("reader_font_size")
         val LINE_HEIGHT = floatPreferencesKey("reader_line_height")
@@ -1137,6 +1155,10 @@ class SettingsRepository(private val context: Context) {
             warmth = p[Keys.READER_WARMTH] ?: 0f,
             nightDim = p[Keys.READER_NIGHT_DIM] ?: 0f,
             volumeKeysTurnPages = p[Keys.READER_VOLUME_KEYS] ?: false,
+            roomLight = p[Keys.READER_ROOM_LIGHT] ?: false,
+            roomNudge = p[Keys.READER_ROOM_NUDGE] ?: 0f,
+            paperTexture = p[Keys.READER_PAPER_TEXTURE] ?: 0f,
+            bookLayout = p[Keys.READER_BOOK_LAYOUT] ?: false,
         ).normalized()
     }
 
@@ -1497,6 +1519,10 @@ class SettingsRepository(private val context: Context) {
             it[Keys.READER_WARMTH] = normalized.warmth
             it[Keys.READER_NIGHT_DIM] = normalized.nightDim
             it[Keys.READER_VOLUME_KEYS] = normalized.volumeKeysTurnPages
+            it[Keys.READER_ROOM_LIGHT] = normalized.roomLight
+            it[Keys.READER_ROOM_NUDGE] = normalized.roomNudge
+            it[Keys.READER_PAPER_TEXTURE] = normalized.paperTexture
+            it[Keys.READER_BOOK_LAYOUT] = normalized.bookLayout
             if (normalized.brightness == null) {
                 it.remove(Keys.BRIGHTNESS)
             } else {

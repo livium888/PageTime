@@ -1629,6 +1629,9 @@ private fun TextReaderHost(
         initialPage = initialPage,
         pageCount = { pages.size }
     )
+    // The last page told to the view model. See PageTurning: an instant turn
+    // reports itself, and the pager's listener must not report it again.
+    var reportedPage by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(pagerState, pages) {
         if (pages.isNotEmpty()) {
@@ -1643,9 +1646,11 @@ private fun TextReaderHost(
             false
         )
         onRestoreComplete()
+        reportedPage = pagerState.currentPage
         snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
             .collect { (page, scrolling) ->
-                if (scrolling) {
+                if (scrolling && PageTurning.shouldReport(page, reportedPage)) {
+                    reportedPage = page
                     lastOffset = pages[page].startOffset
                     onPageChanged(page, pages.size, pages[page].startOffset, pages[page].endOffset, true)
                 }
@@ -1668,6 +1673,20 @@ private fun TextReaderHost(
     // the Readium navigator. Unregistering on the way out is what makes the
     // Activity stop swallowing volume keys the moment the reader closes.
     val turnScope = rememberCoroutineScope()
+    // An instant turn, as on e-ink: the next page replaces this one with no
+    // slide. Used by taps at the page edges and by the volume keys.
+    val turnInstantly: (Int) -> Unit = { target ->
+        turnScope.launch {
+            if (target in pages.indices && target != pagerState.currentPage) {
+                pagerState.scrollToPage(target)
+                if (PageTurning.shouldReport(target, reportedPage)) {
+                    reportedPage = target
+                    lastOffset = pages[target].startOffset
+                    onPageChanged(target, pages.size, pages[target].startOffset, pages[target].endOffset, true)
+                }
+            }
+        }
+    }
     DisposableEffect(pagerState, settings.volumeKeysTurnPages, pages.size) {
         ReaderPageTurns.register(settings.volumeKeysTurnPages) { direction ->
             turnScope.launch {
@@ -1675,13 +1694,8 @@ private fun TextReaderHost(
                     PageTurn.FORWARD -> pagerState.currentPage + 1
                     PageTurn.BACK -> pagerState.currentPage - 1
                 }
-                if (target in 0 until pages.size) {
-                    // Animated, so a page turn by button looks like a page turn
-                    // by thumb rather than a jump cut.
-                    pagerState.animateScrollToPage(target)
-                    // The pager's own snapshotFlow reports the move, so the
-                    // reading guard and the saved position need nothing here.
-                }
+                // Instant, like a tap at the edge and like an e-reader's button.
+                turnInstantly(target)
             }
         }
         onDispose { ReaderPageTurns.unregister() }
@@ -1781,15 +1795,18 @@ private fun TextReaderHost(
                 .pointerInput(sentenceGrab != null, pageIndex, pages, pagePadding) {
                     detectTapGestures(
                         onTap = { offset ->
-                            val centerStart = size.width / 3f
-                            val centerEnd = size.width * 2f / 3f
                             // A grab is a mode, and a tap anywhere gets out of
                             // it — including the middle of the page, where a
                             // reader's first instinct is to make it go away.
                             if (sentenceGrab != null) {
                                 onClearGrab()
-                            } else if (offset.x in centerStart..centerEnd) {
-                                onToggleChrome()
+                            } else {
+                                val zone = PageTurning.zoneFor(offset.x, size.width.toFloat())
+                                if (zone == PageTurning.Zone.MENU) {
+                                    onToggleChrome()
+                                } else {
+                                    PageTurning.target(zone, pagerState.currentPage, pages.size)?.let(turnInstantly)
+                                }
                             }
                         },
                         onLongPress = { offset ->
@@ -2009,8 +2026,8 @@ private fun ReadiumNavigatorHost(
             ReaderPageTurns.register(volumeKeysTurnPages) { direction ->
                 scope.launch {
                     when (direction) {
-                        PageTurn.FORWARD -> navigatorForKeys.goForward(animated = true)
-                        PageTurn.BACK -> navigatorForKeys.goBackward(animated = true)
+                        PageTurn.FORWARD -> navigatorForKeys.goForward(animated = false)
+                        PageTurn.BACK -> navigatorForKeys.goBackward(animated = false)
                     }
                 }
             }
@@ -2075,12 +2092,20 @@ private fun ReadiumNavigatorHost(
             runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
         }
 
-        // A tap only toggles the chrome. Page movement is reserved for Readium's
-        // deliberate swipe/pagination gestures; accidental edge taps cannot turn pages.
+        // Taps work as on a Kobo: the left third goes back, the right third
+        // forward, instantly, and the middle opens the menu. See PageTurning.
         val inputListener = object : InputListener {
-            override fun onTap(@Suppress("UNUSED_PARAMETER") event: TapEvent): Boolean {
-                if (ReaderInteractionPolicy.togglesChromeOnTap()) {
-                    currentOnTapZone(TapZone.CENTER)
+            override fun onTap(event: TapEvent): Boolean {
+                val zone = if (ReaderInteractionPolicy.turnsPageOnEdgeTap()) {
+                    PageTurning.zoneFor(event.point.x, frame.width.toFloat())
+                } else {
+                    PageTurning.Zone.MENU
+                }
+                val live = fm.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment
+                when {
+                    zone == PageTurning.Zone.FORWARD && live != null -> scope.launch { live.goForward(animated = false) }
+                    zone == PageTurning.Zone.BACK && live != null -> scope.launch { live.goBackward(animated = false) }
+                    ReaderInteractionPolicy.togglesChromeOnTap() -> currentOnTapZone(TapZone.CENTER)
                 }
                 return true
             }

@@ -4,7 +4,12 @@ package com.pagetime.app.ui.screens.reader
 object ReaderInteractionPolicy {
     fun togglesChromeOnTap(): Boolean = true
 
-    fun turnsPageOnEdgeTap(): Boolean = false
+    /**
+     * On, as on a Kindle or Kobo: the outer thirds of the page turn it (see
+     * PageTurning). It was off for fear of accidental turns; a tap on the other
+     * side undoes one, and an e-reader without it feels broken.
+     */
+    fun turnsPageOnEdgeTap(): Boolean = true
 
     fun turnsPageOnSwipe(): Boolean = true
 }

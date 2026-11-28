@@ -270,6 +270,19 @@ object RuleScenarios {
                 "paper grain is near white" to g.pixels().all { (it shr 16 and 0xFF) >= 215 },
             )
         },
+        Scenario("reader.turning", G, "Reading: edge taps turn the page once, short lines are pointed out") {
+            val t = com.pagetime.app.ui.screens.reader.PageTurning
+            val l = com.pagetime.app.ui.screens.reader.LineLength
+            expect(
+                "the right third goes forward" to (t.zoneFor(800f, 900f) == t.Zone.FORWARD),
+                "the left third goes back" to (t.zoneFor(100f, 900f) == t.Zone.BACK),
+                "the middle opens the menu" to (t.zoneFor(450f, 900f) == t.Zone.MENU),
+                "no turn past the last page" to (t.target(t.Zone.FORWARD, 9, 10) == null),
+                "a page already reported is not reported again" to !t.shouldReport(5, 5),
+                "33 characters a line is called short" to (l.advice(33, true) != null),
+                "a size for about 50 is suggested" to (l.fontSizeFor(50, 33, 24f) == 16f),
+            )
+        },
         Scenario("lock.day", G, "Reading day: it starts at your reset hour, not midnight") {
             val zone = ZoneId.systemDefault()
             val reset = LockDay.resetHour

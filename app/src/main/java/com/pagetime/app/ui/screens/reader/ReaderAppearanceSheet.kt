@@ -207,6 +207,47 @@ fun ReaderAppearanceSheet(
                 onValueChangeFinished = { apply() },
                 valueRange = 12f..32f
             )
+            // How many characters a line holds at this size, font and margin,
+            // measured with the reader's own text style. See LineLength.
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val styleNow = readerTextStyle(
+                MaterialTheme.typography.bodyLarge,
+                settings.copy(fontSizeSp = fontSize, fontFamily = fontFamily, alignment = alignment),
+            )
+            val cpl = remember(fontSize, fontFamily, margin, screenWidthDp, density) {
+                val sample = "the quick brown fox jumps over the lazy dog and reads on, page after page"
+                val width = measurer.measure(sample, styleNow, softWrap = false, maxLines = 1).size.width.toFloat()
+                val textWidthPx = with(density) { (screenWidthDp - 2 * margin).dp.toPx() }
+                LineLength.charsPerLine(textWidthPx, width / sample.length)
+            }
+            val justified = alignment == "justify"
+            if (cpl > 0) {
+                Text(
+                    "About $cpl characters a line",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LineLength.advice(cpl, justified)?.let { advice ->
+                Text(advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val suggested = LineLength.fontSizeFor(LineLength.TARGET, cpl, fontSize)
+                    if (cpl < LineLength.SHORT && suggested < fontSize) {
+                        TextButton(onClick = {
+                            fontSize = suggested
+                            apply()
+                        }) { Text("Use ${suggested.toInt()} sp") }
+                    }
+                    if (justified) {
+                        TextButton(onClick = {
+                            alignment = "left"
+                            apply()
+                        }) { Text("Align left") }
+                    }
+                }
+            }
 
             AppearanceSectionLabel("Font")
             Row(

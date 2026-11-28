@@ -5,9 +5,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import com.pagetime.app.data.local.ReaderSettings
 
 /**
@@ -48,7 +56,22 @@ fun PaperVeil(settings: ReaderSettings, modifier: Modifier = Modifier) {
     val dim = PaperVeilRules.effectiveDim(
         settings.nightDim, palette.background.toArgb(), palette.text.toArgb(), warmth,
     )
-    if (warmth <= 0f && dim <= 0f) return
+    val texture = settings.paperTexture
+    val spine = settings.bookLayout
+    if (warmth <= 0f && dim <= 0f && texture <= 0f && !spine) return
+    // One small tile, made once and repeated across the page.
+    val grain = remember {
+        val px = PaperGrain.pixels()
+        ShaderBrush(
+            ImageShader(
+                android.graphics.Bitmap.createBitmap(
+                    px, PaperGrain.TILE, PaperGrain.TILE, android.graphics.Bitmap.Config.ARGB_8888,
+                ).asImageBitmap(),
+                TileMode.Repeated,
+                TileMode.Repeated,
+            )
+        )
+    }
 
     // Warm first (a multiply, so black stays black), then black over it. Two
     // passes rather than one blended colour because they are independent
@@ -66,6 +89,21 @@ fun PaperVeil(settings: ReaderSettings, modifier: Modifier = Modifier) {
         modifier
             .fillMaxSize()
             .drawBehind {
+                // Grain first, so warmth and dimming apply to it like to the page.
+                if (texture > 0f) {
+                    drawRect(grain, alpha = PaperGrain.alphaFor(texture), blendMode = BlendMode.Multiply)
+                }
+                // The shadow where a page curves into the spine.
+                if (spine) {
+                    val width = 16.dp.toPx()
+                    drawRect(
+                        Brush.horizontalGradient(
+                            listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent),
+                            endX = width,
+                        ),
+                        size = Size(width, size.height),
+                    )
+                }
                 if (warmth > 0f) {
                     drawRect(Color(PaperVeilRules.tintArgb(warmth)), blendMode = BlendMode.Multiply)
                 }

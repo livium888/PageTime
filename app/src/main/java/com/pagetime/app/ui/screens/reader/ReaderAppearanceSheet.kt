@@ -79,7 +79,11 @@ private const val SAMPLE_TEXT =
 fun ReaderAppearanceSheet(
     settings: ReaderSettings,
     onApply: (ReaderSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** What the room's light sets right now, when "Lit by the room" has a reading. */
+    roomLook: RoomLight.Look? = null,
+    /** Smoothed log10 lux, for saying how bright the room is. */
+    roomLogLux: Float? = null,
 ) {
     var fontSize by remember(settings.fontSizeSp) { mutableStateOf(settings.fontSizeSp) }
     var lineHeight by remember(settings.lineHeight) { mutableStateOf(settings.lineHeight) }
@@ -97,6 +101,11 @@ fun ReaderAppearanceSheet(
     var volumeKeys by remember(settings.volumeKeysTurnPages) {
         mutableStateOf(settings.volumeKeysTurnPages)
     }
+    var roomLight by remember(settings.roomLight) { mutableStateOf(settings.roomLight) }
+    var roomNudge by remember(settings.roomNudge) { mutableStateOf(settings.roomNudge) }
+    var paperTexture by remember(settings.paperTexture) { mutableStateOf(settings.paperTexture) }
+    var bookLayout by remember(settings.bookLayout) { mutableStateOf(settings.bookLayout) }
+    val sensorPresent = hasLightSensor(androidx.compose.ui.platform.LocalContext.current)
 
     // The darkest this theme can go, at the warmth chosen, before its text is
     // hard to read. Drives the slider's end and what is saved.
@@ -118,6 +127,10 @@ fun ReaderAppearanceSheet(
                 warmth = warmth,
                 nightDim = nightDim.coerceAtMost(dimCap),
                 volumeKeysTurnPages = volumeKeys,
+                roomLight = roomLight,
+                roomNudge = roomNudge,
+                paperTexture = paperTexture,
+                bookLayout = bookLayout,
             )
         )
     }
@@ -152,9 +165,12 @@ fun ReaderAppearanceSheet(
                     alignment = alignment,
                     conceptHints = conceptHints,
                     brightness = brightness.takeIf { !useSystemBrightness },
-                    warmth = warmth,
-                    nightDim = nightDim.coerceAtMost(dimCap),
+                    // Following the room, the preview shows what the room sets.
+                    warmth = if (roomLight && roomLook != null) roomLook.warmth else warmth,
+                    nightDim = if (roomLight && roomLook != null) roomLook.dim else nightDim.coerceAtMost(dimCap),
                     volumeKeysTurnPages = volumeKeys,
+                    paperTexture = paperTexture,
+                    bookLayout = bookLayout,
                 )
             )
 
@@ -306,7 +322,61 @@ fun ReaderAppearanceSheet(
                 }
             }
 
-            AppearanceSectionLabel("Brightness")
+            AppearanceSectionLabel("Light")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Lit by the room", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (sensorPresent) {
+                            "Like paper: the page follows the light around you. Bright and neutral " +
+                                "in daylight, dimmer and warmer under a lamp, a low amber glow in the dark."
+                        } else {
+                            "This phone has no light sensor, so the page cannot follow the room."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = roomLight,
+                    enabled = sensorPresent,
+                    onCheckedChange = {
+                        roomLight = it
+                        apply()
+                    },
+                )
+            }
+            if (roomLight) {
+                Text(
+                    roomLook?.let { look ->
+                        val lux = roomLogLux?.let { kotlin.math.round(Math.pow(10.0, it.toDouble())).toInt() }
+                        "Room ${lux?.let { "about $it lux" } ?: "light"}: brightness ${(look.brightness * 100).toInt()}%, " +
+                            "warmth ${(look.warmth * 100).toInt()}%" +
+                            if (look.dim > 0f) ", dimmed ${(look.dim * 100).toInt()}%" else ""
+                    } ?: "Waiting for the light sensor…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    when {
+                        roomNudge < -0.05f -> "Darker than the room suggests"
+                        roomNudge > 0.05f -> "Brighter than the room suggests"
+                        else -> "As the room suggests"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = roomNudge,
+                    onValueChange = { roomNudge = it },
+                    onValueChangeFinished = { apply() },
+                    valueRange = -1f..1f,
+                )
+            }
+
+            if (!roomLight) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -330,12 +400,20 @@ fun ReaderAppearanceSheet(
                 valueRange = 0.15f..1f,
                 enabled = !useSystemBrightness
             )
+            }
 
             // The two controls that do most of what software can do to stop a
             // screen reading as a light source. Neither changes the backlight:
             // they lay warm, dim air over the page, which is the only way to
             // go below the brightness floor the display driver enforces.
             AppearanceSectionLabel("Paper feel")
+            if (roomLight) {
+                Text(
+                    "Warmth and dimming follow the room while \"Lit by the room\" is on.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
             Text(
                 if (warmth <= 0f) {
                     "Warmth — off"
@@ -391,6 +469,45 @@ fun ReaderAppearanceSheet(
                 )
             }
 
+            }
+
+            Text(
+                if (paperTexture <= 0f) "Paper texture — off" else "Paper texture — ${(paperTexture * 100).toInt()}%",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "A faint grain, like the tooth of real paper. Best on Paper, Light and Sepia.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Slider(
+                value = paperTexture,
+                onValueChange = { paperTexture = it },
+                onValueChangeFinished = { apply() },
+                valueRange = 0f..1f,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Book page", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "The book's title at the head of the page instead of the clock, and a soft " +
+                            "shadow at the spine. Today's reading is still on the menu bar.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = bookLayout,
+                    onCheckedChange = {
+                        bookLayout = it
+                        apply()
+                    },
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

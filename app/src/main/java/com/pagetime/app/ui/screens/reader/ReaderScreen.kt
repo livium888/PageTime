@@ -299,7 +299,17 @@ fun ReaderScreen(
     val readerError by vm.error.collectAsStateWithLifecycle()
     val guardState by vm.guardState.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
-    val settings by vm.readerSettings.collectAsStateWithLifecycle()
+    val savedSettings by vm.readerSettings.collectAsStateWithLifecycle()
+    // With "Lit by the room" on, the light sensor supplies brightness, warmth
+    // and dimming; everything below draws from these effective settings. The
+    // saved manual values are kept for when it is turned off. See RoomLight.
+    val roomLogLux by rememberRoomLogLux(savedSettings.roomLight)
+    val roomLook = roomLogLux?.let { RoomLight.lookFor(it, savedSettings.roomNudge) }
+    val settings = if (savedSettings.roomLight && roomLook != null) {
+        savedSettings.copy(brightness = roomLook.brightness, warmth = roomLook.warmth, nightDim = roomLook.dim)
+    } else {
+        savedSettings
+    }
     val publication by vm.publication.collectAsStateWithLifecycle()
     val initialLocatorJson by vm.initialLocatorJson.collectAsStateWithLifecycle()
     val initialLocatorReady by vm.initialLocatorReady.collectAsStateWithLifecycle()
@@ -677,7 +687,25 @@ fun ReaderScreen(
 
         // The time, where the status bar would be; the controls' own bar
         // covers this strip while they are showing.
-        if (!controlsVisible) {
+        if (!controlsVisible && settings.bookLayout) {
+            // A running head, as in a printed book: the title, small and spaced.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+                    .height(ReaderHeaderHeight)
+                    .padding(horizontal = settings.marginDp.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    (book?.title ?: "").uppercase(),
+                    color = palette.secondary,
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else if (!controlsVisible) {
             val today by vm.gate.collectAsStateWithLifecycle()
             val showCountdown by vm.showCountdown.collectAsStateWithLifecycle()
             val chapterMinutesLeft by vm.chapterMinutesLeft.collectAsStateWithLifecycle()
@@ -731,7 +759,14 @@ fun ReaderScreen(
                 onDrag = { previewBrightness = it },
                 onDragEnd = {
                     previewBrightness = null
-                    vm.setReaderBrightness(it)
+                    if (savedSettings.roomLight && roomLook != null) {
+                        // Following the room: a drag moves the curve, so the
+                        // page stays brighter or darker than the room suggests.
+                        val nudge = (savedSettings.roomNudge + (it - roomLook.brightness) * 2f).coerceIn(-1f, 1f)
+                        vm.applyReaderSettings(savedSettings.copy(roomNudge = nudge))
+                    } else {
+                        vm.setReaderBrightness(it)
+                    }
                 },
                 onToggleChrome = { controlsVisible = !controlsVisible }
             )
@@ -1162,9 +1197,13 @@ fun ReaderScreen(
 
     if (showSettings) {
         ReaderAppearanceSheet(
-            settings = settings,
+            // The saved values, not the room's: saving from the sheet must not
+            // turn what the sensor set into the manual settings.
+            settings = savedSettings,
             onApply = vm::applyReaderSettings,
-            onDismiss = { showSettings = false }
+            onDismiss = { showSettings = false },
+            roomLook = roomLook,
+            roomLogLux = roomLogLux,
         )
     }
 

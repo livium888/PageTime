@@ -255,6 +255,21 @@ object RuleScenarios {
                 "a gentle dim is left alone" to (r.effectiveDim(0.1f, bg, text, 0f) == 0.1f),
             )
         },
+        Scenario("reader.room", G, "Lit by the room: daylight is bright and neutral, a dark room dim and amber") {
+            val r = com.pagetime.app.ui.screens.reader.RoomLight
+            val g = com.pagetime.app.ui.screens.reader.PaperGrain
+            val day = r.lookFor(r.logLux(5_000f))
+            val dark = r.lookFor(r.logLux(1f))
+            val lamp = r.lookFor(r.logLux(20f))
+            expect(
+                "daylight is full and neutral" to (day.brightness == 1f && day.warmth == 0f && day.dim == 0f),
+                "a dark room is lowest, warm and dimmed" to (dark.brightness <= 0.15f && dark.warmth >= 0.8f && dark.dim > 0f),
+                "a lamp sits between" to (lamp.warmth in 0.4f..0.8f),
+                "nudging brighter brightens" to (r.lookFor(2f, 1f).brightness > r.lookFor(2f).brightness),
+                "one dark reading barely moves the light" to (r.smooth(2f, 0f) > 1.8f),
+                "paper grain is near white" to g.pixels().all { (it shr 16 and 0xFF) >= 215 },
+            )
+        },
         Scenario("lock.day", G, "Reading day: it starts at your reset hour, not midnight") {
             val zone = ZoneId.systemDefault()
             val reset = LockDay.resetHour

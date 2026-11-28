@@ -263,7 +263,7 @@ object RuleScenarios {
             val lamp = r.lookFor(r.logLux(20f))
             expect(
                 "daylight is full and neutral" to (day.brightness == 1f && day.warmth == 0f && day.dim == 0f),
-                "a dark room is lowest, warm and dimmed" to (dark.brightness <= 0.15f && dark.warmth >= 0.8f && dark.dim > 0f),
+                "a dark room is lowest, warm and dimmed" to (dark.brightness <= 0.16f && dark.warmth >= 0.8f && dark.dim > 0f),
                 "a lamp sits between" to (lamp.warmth in 0.4f..0.8f),
                 "nudging brighter brightens" to (r.lookFor(2f, 1f).brightness > r.lookFor(2f).brightness),
                 "one dark reading barely moves the light" to (r.smooth(2f, 0f) > 1.8f),

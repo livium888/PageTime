@@ -16,7 +16,7 @@ class RoomLightTest {
     @Test
     fun `a dark room is the lowest backlight, warm and dimmed`() {
         val dark = look(1f)
-        assertEquals(0.15f, dark.brightness, 1e-6f)
+        assertEquals(0.16f, dark.brightness, 1e-6f)
         assertTrue(dark.warmth >= 0.8f)
         assertTrue(dark.dim > 0.3f)
     }

@@ -38,10 +38,10 @@ object RoomLight {
 
     data class Look(val brightness: Float, val warmth: Float, val dim: Float)
 
-    /** (log10 lux, brightness, warmth, dim), darkest first. */
+    /** (log10 lux, brightness, warmth, dim), darkest first. Values sit on the 0.02 grid [step] rounds to; 0.16 is the lowest backlight, just above the reader's 0.15 floor. */
     private val CURVE = listOf(
-        floatArrayOf(0.5f, 0.15f, 0.85f, 0.35f),
-        floatArrayOf(1.3f, 0.15f, 0.60f, 0.10f),
+        floatArrayOf(0.5f, 0.16f, 0.85f, 0.35f),
+        floatArrayOf(1.3f, 0.16f, 0.60f, 0.10f),
         floatArrayOf(2.0f, 0.35f, 0.35f, 0.00f),
         floatArrayOf(2.5f, 0.60f, 0.15f, 0.00f),
         floatArrayOf(3.0f, 1.00f, 0.00f, 0.00f),

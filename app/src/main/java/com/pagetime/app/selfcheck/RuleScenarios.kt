@@ -275,10 +275,10 @@ object RuleScenarios {
             val t = com.pagetime.app.ui.screens.reader.PageTurning
             val l = com.pagetime.app.ui.screens.reader.LineLength
             expect(
-                "the right third goes forward" to (t.zoneFor(800f, 900f) == t.Zone.FORWARD),
-                "the left third goes back" to (t.zoneFor(100f, 900f) == t.Zone.BACK),
-                "the middle opens the menu" to (t.zoneFor(450f, 900f) == t.Zone.MENU),
-                "no turn past the last page" to (t.target(t.Zone.FORWARD, 9, 10) == null),
+                "the right third goes forward" to (t.zoneFor(800f, 900f) == com.pagetime.app.ui.screens.reader.PageTurning.Zone.FORWARD),
+                "the left third goes back" to (t.zoneFor(100f, 900f) == com.pagetime.app.ui.screens.reader.PageTurning.Zone.BACK),
+                "the middle opens the menu" to (t.zoneFor(450f, 900f) == com.pagetime.app.ui.screens.reader.PageTurning.Zone.MENU),
+                "no turn past the last page" to (t.target(com.pagetime.app.ui.screens.reader.PageTurning.Zone.FORWARD, 9, 10) == null),
                 "a page already reported is not reported again" to !t.shouldReport(5, 5),
                 "33 characters a line is called short" to (l.advice(33, true) != null),
                 "a size for about 50 is suggested" to (l.fontSizeFor(50, 33, 24f) == 16f),
@@ -287,9 +287,9 @@ object RuleScenarios {
         Scenario("reader.looks", G, "Reading looks: one tap sets light and paper, never the font") {
             val looks = com.pagetime.app.ui.screens.reader.ReadingLooks
             val mine = com.pagetime.app.data.local.ReaderSettings(fontSizeSp = 21f, textWeight = 500)
-            val night = looks.apply(looks.Look.NIGHT, mine)
+            val night = looks.apply(com.pagetime.app.ui.screens.reader.ReadingLooks.Look.NIGHT, mine)
             expect(
-                "each look is recognised" to looks.Look.entries.all { looks.matching(looks.apply(it, mine)) == it },
+                "each look is recognised" to com.pagetime.app.ui.screens.reader.ReadingLooks.Look.entries.all { looks.matching(looks.apply(it, mine)) == it },
                 "a look keeps the font size and weight" to (night.fontSizeSp == 21f && night.textWeight == 500),
                 "a tweak makes it your own" to (looks.matching(night.copy(warmth = 0.1f)) == null),
                 "an unknown text weight falls back to regular" to

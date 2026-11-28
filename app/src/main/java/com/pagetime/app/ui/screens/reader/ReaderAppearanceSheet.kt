@@ -105,6 +105,10 @@ fun ReaderAppearanceSheet(
     var roomNudge by remember(settings.roomNudge) { mutableStateOf(settings.roomNudge) }
     var paperTexture by remember(settings.paperTexture) { mutableStateOf(settings.paperTexture) }
     var bookLayout by remember(settings.bookLayout) { mutableStateOf(settings.bookLayout) }
+    var textWeight by remember(settings.textWeight) { mutableStateOf(settings.textWeight) }
+    // The sliders for light and paper stay folded away while a named look is
+    // in use, and open by themselves when the settings are the reader's own.
+    var fineTune by remember { mutableStateOf(ReadingLooks.matching(settings) == null) }
     val sensorPresent = hasLightSensor(androidx.compose.ui.platform.LocalContext.current)
 
     // The darkest this theme can go, at the warmth chosen, before its text is
@@ -113,8 +117,7 @@ fun ReaderAppearanceSheet(
         paletteFor(theme).background.toArgb(), paletteFor(theme).text.toArgb(), warmth,
     )
 
-    fun apply() {
-        onApply(
+    fun current(): ReaderSettings =
             ReaderSettings(
                 fontSizeSp = fontSize,
                 lineHeight = lineHeight,
@@ -131,9 +134,10 @@ fun ReaderAppearanceSheet(
                 roomNudge = roomNudge,
                 paperTexture = paperTexture,
                 bookLayout = bookLayout,
+                textWeight = textWeight,
             )
-        )
-    }
+
+    fun apply() = onApply(current())
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -171,7 +175,44 @@ fun ReaderAppearanceSheet(
                     volumeKeysTurnPages = volumeKeys,
                     paperTexture = paperTexture,
                     bookLayout = bookLayout,
+                    textWeight = textWeight,
                 )
+            )
+
+            AppearanceSectionLabel("Look")
+            val lookNow = ReadingLooks.matching(current())
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ReadingLooks.Look.entries
+                    .filter { it != ReadingLooks.Look.ROOM || sensorPresent }
+                    .forEach { look ->
+                        SelectorPill(
+                            selected = lookNow == look,
+                            label = look.label,
+                            onClick = {
+                                val l = ReadingLooks.apply(look, current())
+                                theme = l.theme
+                                roomLight = l.roomLight
+                                roomNudge = l.roomNudge
+                                useSystemBrightness = l.brightness == null
+                                l.brightness?.let { brightness = it }
+                                warmth = l.warmth
+                                nightDim = l.nightDim
+                                paperTexture = l.paperTexture
+                                apply()
+                            }
+                        )
+                    }
+                if (lookNow == null) {
+                    SelectorPill(selected = true, label = "Your own", onClick = { fineTune = true })
+                }
+            }
+            Text(
+                lookNow?.hint ?: "Your own mix of theme, light and paper. Pick a look to start again from one.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             AppearanceSectionLabel("Text size")
@@ -266,6 +307,25 @@ fun ReaderAppearanceSheet(
                 }
             }
 
+            AppearanceSectionLabel("Text weight")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(400 to "Regular", 500 to "Medium", 600 to "Heavier").forEach { (weight, label) ->
+                    SelectorPill(
+                        selected = textWeight == weight,
+                        label = label,
+                        onClick = {
+                            textWeight = weight
+                            apply()
+                        }
+                    )
+                }
+            }
+            Text(
+                "Thin type on a dim screen reads grey. A step heavier looks printed. Truest with Literata.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             AppearanceSectionLabel("Line spacing")
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -346,6 +406,10 @@ fun ReaderAppearanceSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            TextButton(onClick = { fineTune = !fineTune }) {
+                Text(if (fineTune) "Hide fine-tuning" else "Fine-tune theme, light and paper")
+            }
+            if (fineTune) {
             AppearanceSectionLabel("Theme")
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -527,6 +591,8 @@ fun ReaderAppearanceSheet(
                 onValueChangeFinished = { apply() },
                 valueRange = 0f..1f,
             )
+
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

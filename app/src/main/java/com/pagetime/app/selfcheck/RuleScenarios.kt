@@ -6,6 +6,7 @@ import com.pagetime.app.data.keepreading.KeepReading
 import com.pagetime.app.data.library.CoverRules
 import com.pagetime.app.data.local.BookEntity
 import com.pagetime.app.data.local.LearningCardEntity
+import com.pagetime.app.data.local.normalized
 import com.pagetime.app.data.talk.TalkItThrough
 import com.pagetime.app.data.youtube.VideoOwnership
 import com.pagetime.app.domain.EmergencyUnlock
@@ -281,6 +282,18 @@ object RuleScenarios {
                 "a page already reported is not reported again" to !t.shouldReport(5, 5),
                 "33 characters a line is called short" to (l.advice(33, true) != null),
                 "a size for about 50 is suggested" to (l.fontSizeFor(50, 33, 24f) == 16f),
+            )
+        },
+        Scenario("reader.looks", G, "Reading looks: one tap sets light and paper, never the font") {
+            val looks = com.pagetime.app.ui.screens.reader.ReadingLooks
+            val mine = com.pagetime.app.data.local.ReaderSettings(fontSizeSp = 21f, textWeight = 500)
+            val night = looks.apply(looks.Look.NIGHT, mine)
+            expect(
+                "each look is recognised" to looks.Look.entries.all { looks.matching(looks.apply(it, mine)) == it },
+                "a look keeps the font size and weight" to (night.fontSizeSp == 21f && night.textWeight == 500),
+                "a tweak makes it your own" to (looks.matching(night.copy(warmth = 0.1f)) == null),
+                "an unknown text weight falls back to regular" to
+                    (com.pagetime.app.data.local.ReaderSettings(textWeight = 450).normalized().textWeight == 400),
             )
         },
         Scenario("lock.day", G, "Reading day: it starts at your reset hour, not midnight") {

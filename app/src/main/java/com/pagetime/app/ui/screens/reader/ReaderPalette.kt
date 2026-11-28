@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +73,10 @@ fun paletteFor(themeKey: String): ReaderPalette =
 fun readerTextStyle(base: TextStyle, settings: ReaderSettings): TextStyle {
     val justified = settings.alignment == "justify"
     return base.copy(
-        fontFamily = readerFontFamily(settings.fontFamily),
+        fontFamily = readerFontFamily(settings.fontFamily, settings.textWeight),
+        // Literata draws the exact weight; the system fonts take the nearest
+        // they have, which for 600 is their bold.
+        fontWeight = FontWeight(settings.textWeight),
         fontSize = settings.fontSizeSp.sp,
         lineHeight = (settings.fontSizeSp * settings.lineHeight).sp,
         letterSpacing = (settings.fontSizeSp * 0.015f).sp,
@@ -92,9 +97,17 @@ fun fontStackFor(fontFamily: String): String = when (fontFamily) {
 }
 
 /** Font used by both the plain-text pages and the appearance sheet's live preview. */
-fun readerFontFamily(key: String): FontFamily = when (key) {
+fun readerFontFamily(key: String, weight: Int = 400): FontFamily = when (key) {
     "sans" -> FontFamily.SansSerif
     "mono" -> FontFamily.Monospace
-    "literata" -> FontFamily(Font(R.font.literata)) // Google's book-reading typeface, OFL-licensed
+    // Google's book-reading typeface, OFL-licensed. The bundled file is a
+    // variable font, so any weight is drawn true rather than smeared bolder.
+    "literata" -> FontFamily(
+        Font(
+            R.font.literata,
+            weight = FontWeight(weight),
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+        )
+    )
     else -> FontFamily.Serif
 }

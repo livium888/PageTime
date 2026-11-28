@@ -1509,6 +1509,7 @@ private fun TextReaderHost(
         settings.fontSizeSp,
         settings.lineHeight,
         settings.fontFamily,
+        settings.textWeight,
         settings.marginDp,
         settings.alignment,
         area,
@@ -2271,6 +2272,8 @@ private fun readiumPreferences(s: ReaderSettings): EpubPreferences = EpubPrefere
     textColor = ReadiumColor(android.graphics.Color.parseColor(paletteFor(s.theme).textHex)),
         // Readium's font size is a multiplier where 1.0 = 100%, not a percentage.
         fontSize = s.fontSizeSp / 16.0,
+        // Readium's weight is a multiplier of the book's own, 1.0 = as published.
+        fontWeight = s.textWeight / 400.0,
         lineHeight = s.lineHeight.toDouble(),
         pageMargins = s.marginDp / 16.0,
     fontFamily = when (s.fontFamily) {

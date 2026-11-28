@@ -97,6 +97,7 @@ fun fontStackFor(fontFamily: String): String = when (fontFamily) {
 }
 
 /** Font used by both the plain-text pages and the appearance sheet's live preview. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 fun readerFontFamily(key: String, weight: Int = 400): FontFamily = when (key) {
     "sans" -> FontFamily.SansSerif
     "mono" -> FontFamily.Monospace
